@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -109,6 +110,27 @@ func TestSharedIPDoesNotAuthorizeDifferentIdentity(t *testing.T) {
 	r.ContractID = l.ContractID
 	if f.call("gate", r).OK {
 		t.Fatal("same NAT bypass")
+	}
+}
+func TestUnsignedRequestsCannotExhaustEnrolledIdentityRateLimit(t *testing.T) {
+	f := setup(t)
+	for n := 0; n < 24; n++ {
+		r := f.req("contract.challenge")
+		r.Duration = 120
+		f.obs.IP = netip.MustParseAddr("198.51.100." + strconv.Itoa(n+1))
+		ch := f.call("auth", r)
+		if !ch.OK {
+			t.Fatalf("challenge %d: %+v", n, ch)
+		}
+		proof := f.proof(r, ch, "contract.request")
+		proof.Signature = B64.EncodeToString(make([]byte, ed25519.SignatureSize))
+		if f.call("auth", proof).OK {
+			t.Fatal("forged signature accepted")
+		}
+	}
+	f.obs.IP = netip.MustParseAddr("192.0.2.5")
+	if lease := f.lease(); !lease.OK {
+		t.Fatalf("unsigned requests exhausted enrolled identity budget: %+v", lease)
 	}
 }
 func TestConcurrentRefreshOverlap(t *testing.T) {

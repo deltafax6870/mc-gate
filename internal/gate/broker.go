@@ -182,7 +182,7 @@ func (b *Broker) Handle(role string, r Request, obs Observation, deadline time.T
 	raw, _ := json.Marshal(r)
 	h := sha256.Sum256(append(append(raw, []byte(role+obs.IP.String())...), []byte(obs.Local)...))
 	cacheKey := role + ":" + r.RequestID
-	if b.limited(role+":"+obs.IP.String(), now) || b.limited("key:"+r.ClientID, now) {
+	if b.limited(role+":"+obs.IP.String(), now) {
 		return fail("rate limited")
 	}
 	pub, e := b.key(r.ClientID)
@@ -230,6 +230,12 @@ func (b *Broker) Handle(role string, r Request, obs Observation, deadline time.T
 	sig, e := B64.DecodeString(r.Signature)
 	if e != nil || !ed25519.Verify(pub, ch.Transcript, sig) {
 		return fail("signature denied")
+	}
+	// Identity budgets are consumed only by authenticated operations. Otherwise
+	// anyone who knows a client ID could exhaust that client's bucket before
+	// proving possession of its private key.
+	if b.limited("key:"+r.ClientID, now) {
+		return fail("rate limited")
 	}
 	if !b.now().Before(deadline) {
 		return fail("deadline exceeded")
