@@ -1,0 +1,6 @@
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates iproute2 wireguard-tools nftables && rm -rf /var/lib/apt/lists/*
+COPY bin/mcgate /app/mcgate
+COPY LICENSE THIRD_PARTY.md /usr/share/doc/mcgate/
+COPY licenses/ /usr/share/doc/mcgate/licenses/
+ENTRYPOINT ["/app/mcgate"]

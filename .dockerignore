@@ -1,0 +1,8 @@
+.git
+.local
+client
+docs
+*.log
+**/*.key
+**/*.pem
+.env

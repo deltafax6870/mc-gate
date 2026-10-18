@@ -1,0 +1,13 @@
+.local/
+bin/
+client/build/
+artifacts/
+*.log
+*.pem
+*.key
+*.p12
+.env
+identity*.json
+registry.json
+config.local.json
+__pycache__/
